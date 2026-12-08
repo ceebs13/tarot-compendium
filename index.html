@@ -798,6 +798,19 @@ const COURT_RANK_TAGS = COURT_RANKS.map(r => ({
   eyebrow: 'Cascades to every ' + r + ' across the four suits',
   group: 'Court Ranks'
 }));
+// The other direction: one suit's four court cards. Tagging "Wands Court
+// Cards" puts a note on the Page, Knight, Queen and King of Wands only. It
+// counts as a court-wide note for sorting (see noteIsCourtWide/groupRank),
+// so it sits right alongside the other court notes instead of dropping down
+// among the regular ones. Like the rank tags above, these are picked from
+// the note editor's tag box (type "court") and don't get a tile on the home
+// page. They also show on the Court Cards (all suits) overview page.
+const SUIT_COURT_TAGS = CASCADE_GROUPS.map(g => ({
+  id: 'court-suit-' + g.toLowerCase(),
+  name: g + ' Court Cards',
+  eyebrow: 'Cascades to the four court cards of ' + g,
+  group: 'Court Suits'
+}));
 
 // Minor Arcana Pips: a taggable overview page (for general pip notes), plus
 // ten underlying number tags (Ace–Ten) that each cascade to the matching
@@ -827,7 +840,7 @@ let CUSTOM_PAGES = []; // {id, name}
 let CARD_FIELDS = {}; // { [cardId]: {astro, keywords, guidance, updatedAt} }
 
 function allPages(){
-  return CARDS.concat(GROUP_TAGS).concat([COURT_TAG, PIP_OVERVIEW_TAG]).concat(COURT_RANK_TAGS).concat(PIP_RANK_TAGS)
+  return CARDS.concat(GROUP_TAGS).concat([COURT_TAG, PIP_OVERVIEW_TAG]).concat(COURT_RANK_TAGS).concat(SUIT_COURT_TAGS).concat(PIP_RANK_TAGS)
     .concat(CUSTOM_PAGES.map(p=>({id:p.id, name:p.name, eyebrow:"General & Themes", group:"General & Themes"})));
 }
 
@@ -1406,12 +1419,14 @@ function relevantTagIdsFor(cardId){
   }
   if(cardId === 'court-cards'){
     ids.push(...COURT_RANK_TAGS.map(t=>t.id));
+    ids.push(...SUIT_COURT_TAGS.map(t=>t.id));
   }
   if(card && CASCADE_GROUPS.includes(card.group)){
     ids.push(groupSlug(card.group));
   }
   if(card && card.rankType === 'court' && card.rank){
     ids.push('court-' + card.rank.toLowerCase());
+    ids.push('court-suit-' + card.group.toLowerCase());
   }
   if(card && card.rankType === 'pip' && card.rank){
     ids.push('pip-' + card.rank.toLowerCase());
@@ -1425,14 +1440,14 @@ function noteIsNumerology(note){
   return note.cardIds.some(id => id==='pip-overview' || PIP_RANK_TAGS.some(t=>t.id===id));
 }
 function noteIsCourtWide(note){
-  return note.cardIds.some(id => id==='court-cards' || COURT_RANK_TAGS.some(t=>t.id===id));
+  return note.cardIds.some(id => id==='court-cards' || COURT_RANK_TAGS.some(t=>t.id===id) || SUIT_COURT_TAGS.some(t=>t.id===id));
 }
 // Works on a raw tag id list (not just a saved note) so the editor can use
 // it live, before a note object even exists, to decide whether Personality
 // — a court-cards-only note type — should be offered as an option.
 function tagsIncludeCourtCard(tagIds){
   return (tagIds||[]).some(id=>{
-    if(id==='court-cards' || COURT_RANK_TAGS.some(t=>t.id===id)) return true;
+    if(id==='court-cards' || COURT_RANK_TAGS.some(t=>t.id===id) || SUIT_COURT_TAGS.some(t=>t.id===id)) return true;
     const card = CARDS.find(c=>c.id===id);
     return !!(card && card.rankType==='court');
   });
@@ -1445,7 +1460,9 @@ function noteIsSuitWide(note){
 // tags) — as opposed to a single specific card. Used to decide whether the
 // "cascade to every card" checkbox is relevant for the current tag set, and
 // works on a raw tag id list so the editor can use it live, before a note
-// object exists yet.
+// object exists yet. SUIT_COURT_TAGS are deliberately NOT counted here: like
+// the rank tags they have no home-page tile, so a pageOnly note tagged only
+// to one would have no page it could be seen on.
 function tagsIncludeGroupTag(tagIds){
   return (tagIds||[]).some(id =>
     GROUP_TAGS.some(t=>t.id===id) ||
